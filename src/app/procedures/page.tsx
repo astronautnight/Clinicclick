@@ -32,6 +32,7 @@ import { format, isToday, isSameDay, subDays, addDays, startOfDay } from 'date-f
 import { PatientBillingSummary } from '@/components/appointments/patient-billing-summary';
 import { Checkbox } from "@/components/ui/checkbox";
 import { cn } from "@/lib/utils";
+import { useFormDiscardGuard } from '@/components/ui/form-discard-warning';
 
 const initialProcedureFormData: Omit<Procedure, 'id' | 'createdAt' | 'updatedAt' | 'isTemplate'> = {
   name: "",
@@ -196,6 +197,51 @@ export default function ProceduresPage() {
     toothNumber?: string;
     stepName: string;
   } | null>(null);
+
+  const isAddProcedureDirty = useCallback(() => {
+    return (
+      newProcedure.name.trim() !== "" ||
+      (newProcedure.description || "").trim() !== "" ||
+      newProcedure.cost > 0 ||
+      (newProcedure.videoUrl || "").trim() !== "" ||
+      newProcedureSubProcedures.some(s => s.trim() !== "") ||
+      newProcedureMaterials.some(m => m.trim() !== "")
+    );
+  }, [newProcedure, newProcedureSubProcedures, newProcedureMaterials]);
+
+  const { requestClose: requestCloseAddProcedure } = useFormDiscardGuard({
+    isOpen: isAddFormOpen,
+    isDirty: isAddProcedureDirty,
+    onDiscard: () => {
+      setIsAddFormOpen(false);
+      setNewProcedure(initialProcedureFormData);
+      setNewProcedureMaterials([]);
+      setNewProcedureSubProcedures([]);
+    },
+  });
+
+  const isEditProcedureDirty = useCallback(() => {
+    if (!editingProcedure) return false;
+    return (
+      editedProcedureData.name !== editingProcedure.name ||
+      (editedProcedureData.description || "") !== (editingProcedure.description || "") ||
+      editedProcedureData.category !== editingProcedure.category ||
+      editedProcedureData.cost !== editingProcedure.cost ||
+      editedProcedureData.durationMinutes !== editingProcedure.durationMinutes ||
+      (editedProcedureData.videoUrl || "") !== (editingProcedure.videoUrl || "") ||
+      JSON.stringify(editedProcedureSubProcedures) !== JSON.stringify(editingProcedure.subProcedures || []) ||
+      JSON.stringify(editedProcedureMaterials) !== JSON.stringify(editingProcedure.materials || [])
+    );
+  }, [editingProcedure, editedProcedureData, editedProcedureSubProcedures, editedProcedureMaterials]);
+
+  const { requestClose: requestCloseEditProcedure } = useFormDiscardGuard({
+    isOpen: isEditDialogOpen,
+    isDirty: isEditProcedureDirty,
+    onDiscard: () => {
+      setIsEditDialogOpen(false);
+      setEditingProcedure(null);
+    },
+  });
 
   useEffect(() => {
     if (!db || !clinicId || !user) {
@@ -886,8 +932,28 @@ export default function ProceduresPage() {
   return (
     <div className="space-y-4 sm:space-y-6">
       {/* Add Procedure Dialog */}
-      <Dialog open={isAddFormOpen} onOpenChange={setIsAddFormOpen}>
-        <DialogContent className="w-[calc(100%-1.25rem)] max-w-[calc(100%-1.25rem)] sm:max-w-xl max-h-[92vh] rounded-2xl sm:rounded-xl p-3 sm:p-6 flex flex-col gap-0 shadow-2xl border border-border/80 overflow-hidden">
+      <Dialog open={isAddFormOpen} onOpenChange={(isOpen) => {
+        if (!isOpen) {
+          requestCloseAddProcedure();
+        } else {
+          setIsAddFormOpen(true);
+        }
+      }}>
+        <DialogContent
+          onPointerDownOutside={(e) => {
+            if (isAddProcedureDirty()) {
+              e.preventDefault();
+              requestCloseAddProcedure();
+            }
+          }}
+          onCloseClick={(e) => {
+            if (isAddProcedureDirty()) {
+              e.preventDefault();
+              requestCloseAddProcedure();
+            }
+          }}
+          className="w-[calc(100%-1.25rem)] max-w-[calc(100%-1.25rem)] sm:max-w-xl max-h-[92vh] rounded-2xl sm:rounded-xl p-3 sm:p-6 flex flex-col gap-0 shadow-2xl border border-border/80 overflow-hidden"
+        >
           <DialogHeader className="px-1 pt-0.5 pb-2.5 sm:pb-4 border-b shrink-0">
             <DialogTitle className="text-base sm:text-xl font-bold">Add New Dental Procedure</DialogTitle>
             <CardDescription className="text-xs sm:text-sm text-muted-foreground mt-0.5">Define a new procedure, clinical sub-procedures, and required materials.</CardDescription>
@@ -924,7 +990,7 @@ export default function ProceduresPage() {
               <div className="border-t border-border/60 pt-3">{renderMaterialsFields(newProcedureMaterials, setNewProcedureMaterials, isSubmitting)}</div>
             </div>
             <DialogFooter className="px-1 pt-2.5 pb-0.5 border-t shrink-0 flex flex-row items-center justify-end gap-2 bg-background">
-              <DialogClose asChild><Button type="button" variant="outline" size="sm" className="h-8 text-xs">Cancel</Button></DialogClose>
+              <Button type="button" variant="outline" size="sm" className="h-8 text-xs" onClick={() => requestCloseAddProcedure()}>Cancel</Button>
               <Button type="submit" size="sm" className="h-8 text-xs" disabled={isSubmitting}>{isSubmitting ? <><Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> Adding...</> : 'Add Procedure'}</Button>
             </DialogFooter>
           </form>
@@ -960,8 +1026,28 @@ export default function ProceduresPage() {
       </Dialog>
 
       {/* Edit Procedure Dialog */}
-      <Dialog open={isEditDialogOpen} onOpenChange={(isOpen) => { setIsEditDialogOpen(isOpen); if (!isOpen) setEditingProcedure(null); }}>
-        <DialogContent className="w-[calc(100%-1.25rem)] max-w-[calc(100%-1.25rem)] sm:max-w-xl max-h-[92vh] rounded-2xl sm:rounded-xl p-3 sm:p-6 flex flex-col gap-0 shadow-2xl border border-border/80 overflow-hidden">
+      <Dialog open={isEditDialogOpen} onOpenChange={(isOpen) => {
+        if (!isOpen) {
+          requestCloseEditProcedure();
+        } else {
+          setIsEditDialogOpen(true);
+        }
+      }}>
+        <DialogContent
+          onPointerDownOutside={(e) => {
+            if (isEditProcedureDirty()) {
+              e.preventDefault();
+              requestCloseEditProcedure();
+            }
+          }}
+          onCloseClick={(e) => {
+            if (isEditProcedureDirty()) {
+              e.preventDefault();
+              requestCloseEditProcedure();
+            }
+          }}
+          className="w-[calc(100%-1.25rem)] max-w-[calc(100%-1.25rem)] sm:max-w-xl max-h-[92vh] rounded-2xl sm:rounded-xl p-3 sm:p-6 flex flex-col gap-0 shadow-2xl border border-border/80 overflow-hidden"
+        >
           <DialogHeader className="px-1 pt-0.5 pb-2.5 sm:pb-4 border-b shrink-0">
             <DialogTitle className="text-base sm:text-xl font-bold">Edit Procedure: {editingProcedure?.name}</DialogTitle>
             <CardDescription className="text-xs sm:text-sm text-muted-foreground mt-0.5">Modify the details for this procedure.</CardDescription>
@@ -998,7 +1084,7 @@ export default function ProceduresPage() {
               <div className="border-t border-border/60 pt-3">{renderMaterialsFields(editedProcedureMaterials, setEditedProcedureMaterials, isSubmitting)}</div>
             </div>
             <DialogFooter className="px-1 pt-2.5 pb-0.5 border-t shrink-0 flex flex-row items-center justify-end gap-2 bg-background">
-              <DialogClose asChild><Button type="button" variant="outline" size="sm" className="h-8 text-xs">Cancel</Button></DialogClose>
+              <Button type="button" variant="outline" size="sm" className="h-8 text-xs" onClick={() => requestCloseEditProcedure()}>Cancel</Button>
               <Button type="submit" size="sm" className="h-8 text-xs" disabled={isSubmitting}>{isSubmitting ? <><Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> Saving...</> : 'Save Changes'}</Button>
             </DialogFooter>
           </form>

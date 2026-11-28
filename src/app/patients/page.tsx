@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, type ChangeEvent, type FormEvent, useMemo } from "react";
+import React, { useState, useEffect, type ChangeEvent, type FormEvent, useMemo, useCallback } from "react";
 import { collection, onSnapshot } from "firebase/firestore";
 import { addPatient, deletePatient, updatePatient, uploadPatientFile, deletePatientPhoto } from "@/services/patient-service";
 import { updateTransaction, deleteTransaction, addTransaction } from "@/services/transaction-service";
@@ -40,6 +40,7 @@ import { errorEmitter } from "@/firebase/error-emitter";
 import { FirestorePermissionError } from "@/firebase/errors";
 import { format, subYears, differenceInYears } from "date-fns";
 import { cn } from "@/lib/utils";
+import { useFormDiscardGuard } from "@/components/ui/form-discard-warning";
 
 const initialPatientData: Omit<Patient, 'id' | 'createdAt' | 'updatedAt' | 'photos' | 'videos' | 'linkedProcedures' | 'totalPaidOverride'> & { photos?: File[], videos?: File[] } = {
   firstName: "",
@@ -165,6 +166,8 @@ export default function PatientsPage() {
   const [uploadingFileType, setUploadingFileType] = useState<'photos' | 'xrays' | 'scans' | null>(null);
   const [previewFile, setPreviewFile] = useState<{ url: string, type: 'photos' | 'xrays' | 'scans', index: number, patientId: string } | null>(null);
   const [expandedBillingProcs, setExpandedBillingProcs] = useState<Record<string, boolean>>({});
+  const [expandedDetails, setExpandedDetails] = useState<Record<string, boolean>>({});
+  const [patientDetailTabs, setPatientDetailTabs] = useState<Record<string, string>>({});
 
   const formatSafeDate = (dateVal?: string | Date) => {
     if (!dateVal) return '';
@@ -596,6 +599,67 @@ export default function PatientsPage() {
     setIsFormOpen(true);
   };
 
+  const isPatientFormDirty = useCallback(() => {
+    if (!isFormOpen) return false;
+    if (editingPatientId) {
+      const orig = patients.find(p => p.id === editingPatientId);
+      if (!orig) return false;
+      return (
+        formData.firstName !== (orig.firstName || '') ||
+        formData.lastName !== (orig.lastName || '') ||
+        formData.contactNumber !== (orig.contactNumber || '') ||
+        formData.dateOfBirth !== (orig.dateOfBirth || '') ||
+        formData.gender !== (orig.gender || 'Other') ||
+        (formData.email || '') !== (orig.email || '') ||
+        (formData.whatsappId || '') !== (orig.whatsappId || '') ||
+        (formData.address || '') !== (orig.address || '') ||
+        (formData.occupation || '') !== (orig.occupation || '') ||
+        (formData.bloodGroup || '') !== (orig.bloodGroup || '') ||
+        (formData.medicalHistory || '') !== (orig.medicalHistory || '') ||
+        (formData.dentalHistory || '') !== (orig.dentalHistory || '') ||
+        (formData.diagnosis || '') !== (orig.diagnosis || '') ||
+        (formData.treatmentPlan || '') !== (orig.treatmentPlan || '') ||
+        pendingFiles.photos.length > 0 ||
+        pendingFiles.xrays.length > 0 ||
+        pendingFiles.scans.length > 0
+      );
+    }
+    return (
+      formData.firstName.trim() !== '' ||
+      formData.lastName.trim() !== '' ||
+      formData.contactNumber.trim() !== '' ||
+      formData.dateOfBirth.trim() !== '' ||
+      formData.gender !== 'Other' ||
+      (formData.email || '').trim() !== '' ||
+      (formData.whatsappId || '').trim() !== '' ||
+      (formData.address || '').trim() !== '' ||
+      (formData.occupation || '').trim() !== '' ||
+      (formData.bloodGroup || '').trim() !== '' ||
+      (formData.medicalHistory || '').trim() !== '' ||
+      (formData.dentalHistory || '').trim() !== '' ||
+      (formData.diagnosis || '').trim() !== '' ||
+      (formData.treatmentPlan || '').trim() !== '' ||
+      formData.isConsult ||
+      (formData.consultLocation || '').trim() !== '' ||
+      pendingFiles.photos.length > 0 ||
+      pendingFiles.xrays.length > 0 ||
+      pendingFiles.scans.length > 0
+    );
+  }, [isFormOpen, editingPatientId, formData, pendingFiles, patients]);
+
+  const { requestClose: requestClosePatientForm } = useFormDiscardGuard({
+    enabled: isFormOpen,
+    isDirty: isPatientFormDirty,
+    onDiscard: () => {
+      setIsFormOpen(false);
+      setEditingPatientId(null);
+      setFormData(initialPatientData);
+      setAge('');
+      setPendingFiles({ photos: [], xrays: [], scans: [] });
+      setPendingUrls({ photos: [], xrays: [], scans: [] });
+    },
+  });
+
   const openEditForm = (patient: Patient) => {
     setEditingPatientId(patient.id);
     setFormData({
@@ -997,32 +1061,29 @@ export default function PatientsPage() {
     });
   }, [patients, searchQuery, activeTab, sortBy]);
 
-  const PatientDetailView = ({ patient }: { patient: Patient }) => {
-    const [showAllDetails, setShowAllDetails] = useState(false);
-    const patientTransactions = useMemo(() => 
-      transactions
-        .filter(t => t.patientId === patient.id && t.type === 'Earning')
-        .sort((a, b) => {
-          const dateA = new Date(a.paymentDate || a.date || 0).getTime();
-          const dateB = new Date(b.paymentDate || b.date || 0).getTime();
-          return dateB - dateA;
-        })
-    , [transactions, patient.id]);
-    const patientPrescriptions = useMemo(() => prescriptions.filter(p => p.patientId === patient.id), [prescriptions, patient.id]);
-    
-    const financials = useMemo(() => {
-        const baseBillable = patient.linkedProcedures?.reduce((acc, proc) => acc + (proc.cost * (proc.quantity || 1)), 0) || 0;
-        let discount = 0;
-        if (patient.discountType === 'percentage' && patient.discountValue) {
-            discount = (baseBillable * patient.discountValue) / 100;
-        } else if (patient.discountType === 'fixed' && patient.discountValue) {
-            discount = patient.discountValue;
-        }
-        const totalBillable = Math.max(0, baseBillable - discount);
-        const totalPaid = patientTransactions.reduce((acc, t) => acc + t.amount, 0);
-        const balanceDue = totalBillable - totalPaid;
-        return { baseBillable, discountAmount: discount, totalBillable, totalPaid, balanceDue };
-    }, [patient, patientTransactions]);
+  const renderPatientDetailView = (patient: Patient) => {
+    const showAllDetails = !!expandedDetails[patient.id];
+    const setShowAllDetails = (val: boolean) => setExpandedDetails(prev => ({ ...prev, [patient.id]: val }));
+    const patientTransactions = transactions
+      .filter(t => t.patientId === patient.id && t.type === 'Earning')
+      .sort((a, b) => {
+        const dateA = new Date(a.paymentDate || a.date || 0).getTime();
+        const dateB = new Date(b.paymentDate || b.date || 0).getTime();
+        return dateB - dateA;
+      });
+    const patientPrescriptions = prescriptions.filter(p => p.patientId === patient.id);
+
+    const baseBillable = patient.linkedProcedures?.reduce((acc, proc) => acc + (proc.cost * (proc.quantity || 1)), 0) || 0;
+    let discount = 0;
+    if (patient.discountType === 'percentage' && patient.discountValue) {
+      discount = (baseBillable * patient.discountValue) / 100;
+    } else if (patient.discountType === 'fixed' && patient.discountValue) {
+      discount = patient.discountValue;
+    }
+    const totalBillable = Math.max(0, baseBillable - discount);
+    const totalPaid = patientTransactions.reduce((acc, t) => acc + t.amount, 0);
+    const balanceDue = totalBillable - totalPaid;
+    const financials = { baseBillable, discountAmount: discount, totalBillable, totalPaid, balanceDue };
     
     const handlePrint = () => {
         window.print();
@@ -1178,7 +1239,7 @@ export default function PatientsPage() {
                 )}
             </div>
 
-            <Tabs defaultValue="procedures">
+            <Tabs value={patientDetailTabs[patient.id] || "procedures"} onValueChange={(val) => setPatientDetailTabs(prev => ({ ...prev, [patient.id]: val }))}>
                 {/* Tabs on full width on mobile with Print below. Side-by-side on laptop */}
                 <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 sm:gap-4 no-print mb-4">
                     <div className="w-full sm:w-auto overflow-x-auto whitespace-nowrap pb-1 sm:pb-0">
@@ -2183,7 +2244,7 @@ export default function PatientsPage() {
 
             {/* Level 2: Expanded Details Container */}
             <AccordionContent className="p-2.5 sm:p-4 bg-muted/20 dark:bg-muted/10 border-t border-border/60">
-              <PatientDetailView patient={patient} />
+              {renderPatientDetailView(patient)}
             </AccordionContent>
           </AccordionItem>
         ))}
@@ -2232,12 +2293,12 @@ export default function PatientsPage() {
             Patient Management
           </h1>
           <Dialog open={isFormOpen} onOpenChange={(isOpen) => {
-          setIsFormOpen(isOpen);
-          if (!isOpen) {
-            setEditingPatientId(null);
-            setFormData(initialPatientData);
-          }
-        }}>
+            if (!isOpen) {
+              requestClosePatientForm();
+            } else {
+              setIsFormOpen(true);
+            }
+          }}>
           <DialogTrigger asChild>
             <Button onClick={openAddForm} disabled={!user || !clinicId} className="h-9 sm:h-10 text-xs sm:text-sm px-3 sm:px-4">
               <UserPlus className="mr-1.5 sm:mr-2 h-4 w-4" />
@@ -2245,7 +2306,21 @@ export default function PatientsPage() {
               <span className="hidden sm:inline">Add New Patient</span>
             </Button>
           </DialogTrigger>
-          <DialogContent className="w-[calc(100%-1.25rem)] max-w-[calc(100%-1.25rem)] sm:max-w-3xl md:max-w-4xl max-h-[92vh] rounded-2xl sm:rounded-xl p-3 sm:p-6 flex flex-col gap-0 shadow-2xl border border-border/80 overflow-hidden">
+          <DialogContent 
+            className="w-[calc(100%-1.25rem)] max-w-[calc(100%-1.25rem)] sm:max-w-3xl md:max-w-4xl max-h-[92vh] rounded-2xl sm:rounded-xl p-3 sm:p-6 flex flex-col gap-0 shadow-2xl border border-border/80 overflow-hidden"
+            onPointerDownOutside={(e) => {
+              if (isPatientFormDirty()) {
+                e.preventDefault();
+                requestClosePatientForm();
+              }
+            }}
+            onCloseClick={(e) => {
+              if (isPatientFormDirty()) {
+                e.preventDefault();
+                requestClosePatientForm();
+              }
+            }}
+          >
             <DialogHeader className="px-1 pt-0.5 pb-2.5 sm:pb-4 border-b shrink-0">
               <DialogTitle className="text-base sm:text-xl font-bold">{editingPatientId ? 'Edit Patient Details' : 'Add New Patient'}</DialogTitle>
               <DialogDescription className="text-xs sm:text-sm text-muted-foreground mt-0.5">
@@ -2422,7 +2497,7 @@ export default function PatientsPage() {
               </div>
 
               <DialogFooter className="px-1 pt-2.5 pb-0.5 border-t shrink-0 flex flex-row items-center justify-end gap-2 bg-background">
-                <DialogClose asChild><Button type="button" variant="outline" size="sm" className="h-8 text-xs" onClick={() => setEditingPatientId(null)}>Cancel</Button></DialogClose>
+                <Button type="button" variant="outline" size="sm" className="h-8 text-xs" onClick={() => requestClosePatientForm()}>Cancel</Button>
                 <Button type="submit" size="sm" className="h-8 text-xs" disabled={isSubmitting}>{isSubmitting && <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />}{isSubmitting ? "Saving..." : (editingPatientId ? "Save Changes" : "Add Patient")}</Button>
               </DialogFooter>
             </form>

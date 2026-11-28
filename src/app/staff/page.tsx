@@ -25,6 +25,7 @@ import { Badge } from '@/components/ui/badge';
 import { format, startOfMonth, addMonths, subMonths, getDaysInMonth, isSameDay, isAfter, isBefore } from 'date-fns';
 import { Calendar } from '@/components/ui/calendar';
 import type { DayClickEventHandler } from 'react-day-picker';
+import { useFormDiscardGuard } from '@/components/ui/form-discard-warning';
 import {
   addStaffMember,
   updateStaffMember,
@@ -53,6 +54,36 @@ export default function StaffPage() {
   const [currentMember, setCurrentMember] = useState(initialFormData);
   const [editingMemberId, setEditingMemberId] = useState<string | null>(null);
   const [memberToDelete, setMemberToDelete] = useState<StaffMember | null>(null);
+
+  const isStaffFormDirty = () => {
+    if (editingMemberId) {
+      const original = staff.find(s => s.id === editingMemberId);
+      if (!original) return false;
+      return (
+        currentMember.name !== original.name ||
+        currentMember.role !== original.role ||
+        (currentMember.contactNumber || '') !== (original.contactNumber || '') ||
+        (currentMember.email || '') !== (original.email || '') ||
+        (currentMember.description || '') !== (original.description || '')
+      );
+    }
+    return (
+      currentMember.name.trim() !== '' ||
+      (currentMember.contactNumber || '').trim() !== '' ||
+      (currentMember.email || '').trim() !== '' ||
+      (currentMember.description || '').trim() !== ''
+    );
+  };
+
+  const { requestClose: requestCloseStaffForm } = useFormDiscardGuard({
+    isOpen: isFormOpen,
+    isDirty: isStaffFormDirty,
+    onDiscard: () => {
+      setIsFormOpen(false);
+      setEditingMemberId(null);
+      setCurrentMember(initialFormData);
+    },
+  });
 
   // attendance[staffId] = { '2025-11-20': 'Present', ... }
   const [attendance, setAttendance] = useState<Record<string, Record<string, AttendanceStatus>>>({});
@@ -293,10 +324,10 @@ export default function StaffPage() {
         </h1>
 
         <Dialog open={isFormOpen} onOpenChange={(isOpen) => {
-          setIsFormOpen(isOpen);
           if (!isOpen) {
-            setEditingMemberId(null);
-            setCurrentMember(initialFormData);
+            requestCloseStaffForm();
+          } else {
+            setIsFormOpen(true);
           }
         }}>
           <DialogTrigger asChild>
@@ -310,7 +341,21 @@ export default function StaffPage() {
           </DialogTrigger>
 
           {/* Compact Add/Edit Staff Modal */}
-          <DialogContent className="w-[calc(100%-1.25rem)] max-w-[calc(100%-1.25rem)] sm:max-w-xl max-h-[92vh] rounded-2xl sm:rounded-xl p-3.5 sm:p-6 flex flex-col gap-0 shadow-2xl border border-border/80 overflow-hidden">
+          <DialogContent
+            onPointerDownOutside={(e) => {
+              if (isStaffFormDirty()) {
+                e.preventDefault();
+                requestCloseStaffForm();
+              }
+            }}
+            onCloseClick={(e) => {
+              if (isStaffFormDirty()) {
+                e.preventDefault();
+                requestCloseStaffForm();
+              }
+            }}
+            className="w-[calc(100%-1.25rem)] max-w-[calc(100%-1.25rem)] sm:max-w-xl max-h-[92vh] rounded-2xl sm:rounded-xl p-3.5 sm:p-6 flex flex-col gap-0 shadow-2xl border border-border/80 overflow-hidden"
+          >
             <DialogHeader className="shrink-0 pb-3 border-b border-border/60">
               <DialogTitle className="text-base sm:text-lg font-semibold flex items-center gap-2">
                 <PersonStanding className="h-4 w-4 text-info" />
@@ -359,9 +404,7 @@ export default function StaffPage() {
               </div>
 
               <DialogFooter className="px-1 pt-3 border-t shrink-0 flex flex-row items-center justify-end gap-2 bg-background">
-                <DialogClose asChild>
-                  <Button type="button" variant="outline" className="h-8 sm:h-9 text-xs sm:text-sm">Cancel</Button>
-                </DialogClose>
+                <Button type="button" variant="outline" className="h-8 sm:h-9 text-xs sm:text-sm" onClick={() => requestCloseStaffForm()}>Cancel</Button>
                 <Button type="submit" className="h-8 sm:h-9 text-xs sm:text-sm">
                   {editingMemberId ? 'Save Changes' : 'Add Member'}
                 </Button>

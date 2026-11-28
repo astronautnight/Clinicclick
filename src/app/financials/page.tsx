@@ -31,6 +31,7 @@ import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError, type SecurityRuleContext } from '@/firebase/errors';
 import { Separator } from '@/components/ui/separator';
 import { InvoicePreview } from '@/components/invoice-preview';
+import { useFormDiscardGuard } from '@/components/ui/form-discard-warning';
 
 
 const initialTransactionData: Omit<Transaction, 'id' | 'createdAt' | 'updatedAt'> = {
@@ -100,6 +101,45 @@ export default function FinancialsPage() {
   const [editDescription, setEditDescription] = useState<string>('');
   const [isSubmittingTransaction, setIsSubmittingTransaction] = useState(false);
   const { toast } = useToast();
+
+  const isNewTransactionDirty = () => {
+    return (
+      newTransaction.amount > 0 ||
+      (newTransaction.description || '').trim() !== '' ||
+      newTransaction.patientId !== '' ||
+      newTransaction.isConsult ||
+      (newTransaction.consultLocation || '').trim() !== ''
+    );
+  };
+
+  const { requestClose: requestCloseNewTransaction } = useFormDiscardGuard({
+    isOpen: isFormOpen,
+    isDirty: isNewTransactionDirty,
+    onDiscard: () => {
+      setIsFormOpen(false);
+      setNewTransaction(initialTransactionData);
+    },
+  });
+
+  const isEditTransactionDirty = () => {
+    if (!transactionToEdit) return false;
+    return (
+      editAmount !== (transactionToEdit.amount ? transactionToEdit.amount.toString() : '') ||
+      editPaymentDate !== (transactionToEdit.paymentDate || transactionToEdit.date || '') ||
+      editPaymentMethod !== (transactionToEdit.paymentMethod || 'Cash') ||
+      editCategory !== (transactionToEdit.category || 'Consultation Fee') ||
+      editDescription !== (transactionToEdit.description || '')
+    );
+  };
+
+  const { requestClose: requestCloseEditTransaction } = useFormDiscardGuard({
+    isOpen: isEditTransactionOpen,
+    isDirty: isEditTransactionDirty,
+    onDiscard: () => {
+      setIsEditTransactionOpen(false);
+      setTransactionToEdit(null);
+    },
+  });
 
   const [clinicProfile, setClinicProfile] = useState<UserProfile | null>(null);
   const [clinicDetails, setClinicDetails] = useState<{ name: string } | null>(null);
@@ -604,13 +644,33 @@ export default function FinancialsPage() {
           <DollarSign className="mr-3 h-8 w-8 text-warning" />
           Financials
         </h1>
-        <Dialog open={isFormOpen} onOpenChange={setIsFormOpen}>
+        <Dialog open={isFormOpen} onOpenChange={(isOpen) => {
+          if (!isOpen) {
+            requestCloseNewTransaction();
+          } else {
+            setIsFormOpen(true);
+          }
+        }}>
             <DialogTrigger asChild>
                 <Button onClick={() => {setNewTransaction(initialTransactionData); setIsFormOpen(true);}}>
                     <PlusCircle className="mr-2 h-4 w-4" /> Add Transaction
                 </Button>
             </DialogTrigger>
-            <DialogContent className="sm:max-w-[525px]">
+            <DialogContent
+              onPointerDownOutside={(e) => {
+                if (isNewTransactionDirty()) {
+                  e.preventDefault();
+                  requestCloseNewTransaction();
+                }
+              }}
+              onCloseClick={(e) => {
+                if (isNewTransactionDirty()) {
+                  e.preventDefault();
+                  requestCloseNewTransaction();
+                }
+              }}
+              className="sm:max-w-[525px]"
+            >
                  <DialogHeader>
                     <DialogTitle>Add New Transaction</DialogTitle>
                     <DialogDescription>Record a new earning or expense for the clinic.</DialogDescription>
@@ -686,7 +746,7 @@ export default function FinancialsPage() {
                         <div><Label htmlFor="description">Description (Optional)</Label><Textarea id="description" name="description" value={newTransaction.description} onChange={handleInputChange} /></div>
                     </div>
                     <DialogFooter className="pt-4 mt-4 border-t">
-                        <DialogClose asChild><Button type="button" variant="outline">Cancel</Button></DialogClose>
+                        <Button type="button" variant="outline" onClick={() => requestCloseNewTransaction()}>Cancel</Button>
                         <Button type="submit">Add Transaction</Button>
                     </DialogFooter>
                 </form>
@@ -1125,8 +1185,28 @@ export default function FinancialsPage() {
       </Dialog>
 
       {/* Edit Payment Transaction Dialog */}
-      <Dialog open={isEditTransactionOpen} onOpenChange={(open) => { if (!open) { setIsEditTransactionOpen(false); setTransactionToEdit(null); } }}>
-        <DialogContent className="w-[calc(100%-1.25rem)] max-w-[calc(100%-1.25rem)] sm:max-w-md rounded-2xl sm:rounded-xl p-4 sm:p-6 shadow-2xl">
+      <Dialog open={isEditTransactionOpen} onOpenChange={(open) => {
+        if (!open) {
+          requestCloseEditTransaction();
+        } else {
+          setIsEditTransactionOpen(true);
+        }
+      }}>
+        <DialogContent
+          onPointerDownOutside={(e) => {
+            if (isEditTransactionDirty()) {
+              e.preventDefault();
+              requestCloseEditTransaction();
+            }
+          }}
+          onCloseClick={(e) => {
+            if (isEditTransactionDirty()) {
+              e.preventDefault();
+              requestCloseEditTransaction();
+            }
+          }}
+          className="w-[calc(100%-1.25rem)] max-w-[calc(100%-1.25rem)] sm:max-w-md rounded-2xl sm:rounded-xl p-4 sm:p-6 shadow-2xl"
+        >
           <DialogHeader>
             <DialogTitle className="text-base sm:text-lg flex items-center gap-2">
               <Pencil className="h-4 w-4 text-primary" />
@@ -1214,7 +1294,7 @@ export default function FinancialsPage() {
               variant="outline"
               size="sm"
               disabled={isSubmittingTransaction}
-              onClick={() => { setIsEditTransactionOpen(false); setTransactionToEdit(null); }}
+              onClick={() => requestCloseEditTransaction()}
             >
               Cancel
             </Button>

@@ -11,6 +11,7 @@ import { NotificationListener } from '@/components/NotificationListener';
 import { FcmHandler } from '@/components/layout/fcm-handler';
 import { AppUpdateHandler } from '@/components/layout/app-update-handler';
 import { AppLayoutContent } from '@/components/layout/AppLayoutContent';
+import { FormDiscardProvider } from '@/components/ui/form-discard-warning';
 
 const inter = Inter({
   subsets: ['latin'],
@@ -87,7 +88,9 @@ export default function RootLayout({
           <AppUpdateHandler />
 
           <AppLayoutContent>
-            {children}
+            <FormDiscardProvider>
+              {children}
+            </FormDiscardProvider>
           </AppLayoutContent>
 
           <Toaster />

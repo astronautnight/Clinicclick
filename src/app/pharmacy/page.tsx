@@ -27,6 +27,7 @@ import { Alert, AlertTitle, AlertDescription as ShadAlertDescription } from "@/c
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from '@/components/ui/badge';
 import { format } from 'date-fns';
+import { useFormDiscardGuard } from '@/components/ui/form-discard-warning';
 
 const initialDrugData: Omit<Drug, 'id' | 'createdAt' | 'updatedAt'> = {
   genericName: "", brandName: "", dosageForm: "Tablet", strength: "", category: "Other", notes: "",
@@ -70,6 +71,62 @@ export default function PharmacyPage() {
   });
   const [isPrescriptionFormOpen, setIsPrescriptionFormOpen] = useState(false);
   const [prescriptionToPreview, setPrescriptionToPreview] = useState<Prescription | null>(null);
+  
+  const isPrescriptionDirty = () => {
+    return (
+      currentPrescription.patientId !== '' ||
+      (currentPrescription.notes || '').trim() !== '' ||
+      currentPrescription.items.some(it => it.drugId || it.dosage || it.frequency || it.duration || it.notes)
+    );
+  };
+
+  const { requestClose: requestClosePrescription } = useFormDiscardGuard({
+    isOpen: isPrescriptionFormOpen,
+    isDirty: isPrescriptionDirty,
+    onDiscard: () => {
+      setIsPrescriptionFormOpen(false);
+      setCurrentPrescription({ patientId: '', doctorId: '', date: new Date().toISOString().split('T')[0], items: [], notes: '' });
+    },
+  });
+
+  const isAddDrugDirty = () => {
+    return (
+      newDrug.genericName.trim() !== '' ||
+      (newDrug.brandName || '').trim() !== '' ||
+      newDrug.strength.trim() !== '' ||
+      (newDrug.notes || '').trim() !== ''
+    );
+  };
+
+  const { requestClose: requestCloseAddDrug } = useFormDiscardGuard({
+    isOpen: isAddDrugFormOpen,
+    isDirty: isAddDrugDirty,
+    onDiscard: () => {
+      setIsAddDrugFormOpen(false);
+      setNewDrug(initialDrugData);
+    },
+  });
+
+  const isEditDrugDirty = () => {
+    if (!editingDrug) return false;
+    return (
+      editedDrugData.genericName !== editingDrug.genericName ||
+      (editedDrugData.brandName || '') !== (editingDrug.brandName || '') ||
+      editedDrugData.dosageForm !== editingDrug.dosageForm ||
+      editedDrugData.strength !== editingDrug.strength ||
+      editedDrugData.category !== editingDrug.category ||
+      (editedDrugData.notes || '') !== (editingDrug.notes || '')
+    );
+  };
+
+  const { requestClose: requestCloseEditDrug } = useFormDiscardGuard({
+    isOpen: isEditDrugFormOpen,
+    isDirty: isEditDrugDirty,
+    onDiscard: () => {
+      setIsEditDrugFormOpen(false);
+      setEditingDrug(null);
+    },
+  });
   
   const [clinicProfile, setClinicProfile] = useState<UserProfile | null>(null);
   
@@ -711,118 +768,201 @@ export default function PharmacyPage() {
             Pharmacy & Prescriptions
         </h1>
         <div className="flex flex-wrap gap-2">
-          <Dialog open={isAddDrugFormOpen} onOpenChange={setIsAddDrugFormOpen}>
+          <Dialog open={isAddDrugFormOpen} onOpenChange={(isOpen) => {
+            if (!isOpen) {
+              requestCloseAddDrug();
+            } else {
+              setIsAddDrugFormOpen(true);
+            }
+          }}>
             <DialogTrigger asChild>
               <Button onClick={() => { setNewDrug(initialDrugData); setIsAddDrugFormOpen(true); }} disabled={!user || isSubmitting || !clinicId}>
                 <Pill className="mr-2 h-4 w-4" /> Add New Drug
               </Button>
             </DialogTrigger>
-            <DialogContent className="sm:max-w-[600px]">
-              <DialogHeader><DialogTitle className="text-xl">Add New Drug to Inventory</DialogTitle></DialogHeader>
-              <form onSubmit={handleAddDrug}>
-                <div className="space-y-4 py-4 max-h-[70vh] overflow-y-auto pr-2">
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div><Label htmlFor="genericName">Generic Name</Label><Input id="genericName" name="genericName" value={newDrug.genericName} onChange={handleDrugInputChange} placeholder="e.g., Amoxicillin" required disabled={isSubmitting} /></div>
-                    <div><Label htmlFor="brandName">Brand Name (Optional)</Label><Input id="brandName" name="brandName" value={newDrug.brandName || ''} onChange={handleDrugInputChange} placeholder="e.g., Mox, Amoxil" disabled={isSubmitting} /></div>
+            <DialogContent
+              onPointerDownOutside={(e) => {
+                if (isAddDrugDirty()) {
+                  e.preventDefault();
+                  requestCloseAddDrug();
+                }
+              }}
+              onCloseClick={(e) => {
+                if (isAddDrugDirty()) {
+                  e.preventDefault();
+                  requestCloseAddDrug();
+                }
+              }}
+              className="w-[calc(100%-1.25rem)] max-w-[calc(100%-1.25rem)] sm:max-w-xl max-h-[92vh] rounded-2xl sm:rounded-xl p-3.5 sm:p-6 flex flex-col gap-0 shadow-2xl border border-border/80 overflow-hidden"
+            >
+              <DialogHeader className="px-1 pt-0.5 pb-2.5 sm:pb-4 border-b shrink-0">
+                <DialogTitle className="text-base sm:text-xl font-bold flex items-center gap-2">
+                  <Pill className="h-5 w-5 text-special5" />
+                  <span>Add New Drug to Inventory</span>
+                </DialogTitle>
+                <CardDescription className="text-xs sm:text-sm text-muted-foreground mt-0.5">
+                  Enter drug specifications, dosage form, strength, and category.
+                </CardDescription>
+              </DialogHeader>
+              <form onSubmit={handleAddDrug} className="flex flex-col flex-1 min-h-0 overflow-hidden">
+                <div className="flex-1 overflow-y-auto px-1 sm:px-2 py-3 sm:py-4 space-y-3 sm:space-y-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-3.5">
+                    <div className="space-y-1"><Label htmlFor="genericName" className="text-xs sm:text-sm font-medium">Generic Name *</Label><Input id="genericName" name="genericName" value={newDrug.genericName} onChange={handleDrugInputChange} placeholder="e.g., Amoxicillin" required disabled={isSubmitting} className="h-8 sm:h-9 text-xs sm:text-sm" /></div>
+                    <div className="space-y-1"><Label htmlFor="brandName" className="text-xs sm:text-sm font-medium">Brand Name (Optional)</Label><Input id="brandName" name="brandName" value={newDrug.brandName || ''} onChange={handleDrugInputChange} placeholder="e.g., Mox, Amoxil" disabled={isSubmitting} className="h-8 sm:h-9 text-xs sm:text-sm" /></div>
                   </div>
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                    <div>
-                      <Label htmlFor="dosageForm">Dosage Form</Label>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 sm:gap-3.5">
+                    <div className="space-y-1">
+                      <Label htmlFor="dosageForm" className="text-xs sm:text-sm font-medium">Dosage Form</Label>
                       <Select name="dosageForm" value={newDrug.dosageForm} onValueChange={(val: DosageForm) => handleDrugSelectChange('dosageForm', val)} disabled={isSubmitting}>
-                        <SelectTrigger><SelectValue /></SelectTrigger>
+                        <SelectTrigger className="h-8 sm:h-9 text-xs sm:text-sm"><SelectValue /></SelectTrigger>
                         <SelectContent>{(['Tablet', 'Capsule', 'Syrup', 'Mouthwash', 'Toothpaste', 'Gel', 'Ointment', 'Injection', 'Other'] as DosageForm[]).map(df => <SelectItem key={df} value={df}>{df}</SelectItem>)}</SelectContent>
                       </Select>
                     </div>
-                    <div><Label htmlFor="strength">Strength</Label><Input id="strength" name="strength" value={newDrug.strength} onChange={handleDrugInputChange} placeholder="e.g., 500mg, 0.2%" disabled={isSubmitting} /></div>
-                    <div>
-                      <Label htmlFor="category">Category</Label>
+                    <div className="space-y-1"><Label htmlFor="strength" className="text-xs sm:text-sm font-medium">Strength</Label><Input id="strength" name="strength" value={newDrug.strength} onChange={handleDrugInputChange} placeholder="e.g., 500mg, 0.2%" disabled={isSubmitting} className="h-8 sm:h-9 text-xs sm:text-sm" /></div>
+                    <div className="space-y-1">
+                      <Label htmlFor="category" className="text-xs sm:text-sm font-medium">Category</Label>
                       <Select name="category" value={newDrug.category || 'Other'} onValueChange={(val) => handleDrugSelectChange('category', val)} disabled={isSubmitting}>
-                        <SelectTrigger><SelectValue placeholder="Select Category" /></SelectTrigger>
+                        <SelectTrigger className="h-8 sm:h-9 text-xs sm:text-sm"><SelectValue placeholder="Select Category" /></SelectTrigger>
                         <SelectContent>{(['Analgesic', 'Antibiotic', 'Antiseptic', 'Anti-inflammatory', 'Fluoride', 'NSAID', 'Local Anesthetic', 'Antihistamine', 'Steroid', 'Antifungal', 'Antiviral', 'Anxiolytic', 'Sedative', 'Emergency', 'Other']).map(cat => <SelectItem key={cat} value={cat}>{cat}</SelectItem>)}</SelectContent>
                       </Select>
                     </div>
                   </div>
-                  <div><Label htmlFor="notes">Notes (Optional)</Label><Textarea id="notes" name="notes" value={newDrug.notes || ''} onChange={handleDrugInputChange} placeholder="e.g., Indications, precautions" disabled={isSubmitting} /></div>
+                  <div className="space-y-1"><Label htmlFor="notes" className="text-xs sm:text-sm font-medium">Notes (Optional)</Label><Textarea id="notes" name="notes" value={newDrug.notes || ''} onChange={handleDrugInputChange} placeholder="e.g., Indications, precautions" disabled={isSubmitting} className="min-h-[50px] text-xs sm:text-sm py-1.5" /></div>
                 </div>
-                <DialogFooter className="border-t pt-4">
-                  <DialogClose asChild><Button type="button" variant="outline">Cancel</Button></DialogClose>
-                  <Button type="submit" disabled={isSubmitting}>
-                    {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : 'Add Drug'}
+                <DialogFooter className="px-1 pt-2.5 pb-0.5 border-t shrink-0 flex flex-row items-center justify-end gap-2 bg-background">
+                  <Button type="button" variant="outline" size="sm" className="h-8 sm:h-9 text-xs sm:text-sm" onClick={() => requestCloseAddDrug()}>Cancel</Button>
+                  <Button type="submit" size="sm" disabled={isSubmitting} className="h-8 sm:h-9 text-xs sm:text-sm">
+                    {isSubmitting ? <><Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> Adding...</> : 'Add Drug'}
                   </Button>
                 </DialogFooter>
               </form>
             </DialogContent>
           </Dialog>
 
-          <Dialog open={isPrescriptionFormOpen} onOpenChange={setIsPrescriptionFormOpen}>
+          <Dialog open={isPrescriptionFormOpen} onOpenChange={(isOpen) => {
+            if (!isOpen) {
+              requestClosePrescription();
+            } else {
+              setIsPrescriptionFormOpen(true);
+            }
+          }}>
             <DialogTrigger asChild>
               <Button onClick={() => { setCurrentPrescription({ patientId: '', doctorId: doctors.length ? doctors[0]?.id || '' : '', date: new Date().toISOString().split('T')[0], items: [], notes: '' }); addPrescriptionItem(); setIsPrescriptionFormOpen(true); }} disabled={!user || !clinicId}>
                 <FileText className="mr-2 h-4 w-4" /> Create Prescription
               </Button>
             </DialogTrigger>
-            <DialogContent className="sm:max-w-2xl">
-              <DialogHeader><DialogTitle className="text-xl">Create New Prescription</DialogTitle></DialogHeader>
-              <form onSubmit={handleSavePrescription}>
-                <div className="space-y-6 py-4 max-h-[80vh] overflow-y-auto pr-4">
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div>
-                      <Label htmlFor="patientId">Patient *</Label>
+            <DialogContent
+              onPointerDownOutside={(e) => {
+                if (isPrescriptionDirty()) {
+                  e.preventDefault();
+                  requestClosePrescription();
+                }
+              }}
+              onCloseClick={(e) => {
+                if (isPrescriptionDirty()) {
+                  e.preventDefault();
+                  requestClosePrescription();
+                }
+              }}
+              className="w-[calc(100%-1.25rem)] max-w-[calc(100%-1.25rem)] sm:max-w-2xl max-h-[92vh] rounded-2xl sm:rounded-xl p-3.5 sm:p-6 flex flex-col gap-0 shadow-2xl border border-border/80 overflow-hidden"
+            >
+              <DialogHeader className="px-1 pt-0.5 pb-2.5 sm:pb-4 border-b shrink-0">
+                <DialogTitle className="text-base sm:text-xl font-bold flex items-center gap-2">
+                  <FileText className="h-5 w-5 text-special5" />
+                  <span>Create New Prescription</span>
+                </DialogTitle>
+                <CardDescription className="text-xs sm:text-sm text-muted-foreground mt-0.5">
+                  Select a patient, doctor, and configure prescribed medications.
+                </CardDescription>
+              </DialogHeader>
+              <form onSubmit={handleSavePrescription} className="flex flex-col flex-1 min-h-0 overflow-hidden">
+                <div className="flex-1 overflow-y-auto px-1 sm:px-2 py-3 sm:py-4 space-y-4 sm:space-y-5">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 sm:gap-3.5">
+                    <div className="space-y-1">
+                      <Label htmlFor="patientId" className="text-xs sm:text-sm font-medium">Patient *</Label>
                       <Select value={currentPrescription.patientId} onValueChange={(val) => handlePrescriptionChange('patientId', val)} required>
-                        <SelectTrigger id="patientId"><SelectValue placeholder="Select Patient" /></SelectTrigger>
+                        <SelectTrigger id="patientId" className="h-8 sm:h-9 text-xs sm:text-sm"><SelectValue placeholder="Select Patient" /></SelectTrigger>
                         <SelectContent>
-                          {patients.length === 0 ? <div className="p-2 text-sm text-muted-foreground">No patients found</div> : patients.map(p => <SelectItem key={p.id} value={p.id}>{p.firstName} {p.lastName} ({p.contactNumber || 'N/A'})</SelectItem>)}
+                          {patients.length === 0 ? <div className="p-2 text-xs sm:text-sm text-muted-foreground">No patients found</div> : patients.map(p => <SelectItem key={p.id} value={p.id}>{p.firstName} {p.lastName} ({p.contactNumber || 'N/A'})</SelectItem>)}
                         </SelectContent>
                       </Select>
                     </div>
 
-                    <div>
-                      <Label htmlFor="doctorId">Doctor *</Label>
+                    <div className="space-y-1">
+                      <Label htmlFor="doctorId" className="text-xs sm:text-sm font-medium">Doctor *</Label>
                       <Select value={currentPrescription.doctorId} onValueChange={(val) => handlePrescriptionChange('doctorId', val)} required>
-                        <SelectTrigger id="doctorId"><SelectValue placeholder="Select Doctor" /></SelectTrigger>
+                        <SelectTrigger id="doctorId" className="h-8 sm:h-9 text-xs sm:text-sm"><SelectValue placeholder="Select Doctor" /></SelectTrigger>
                         <SelectContent>
-                          {doctors.length === 0 ? <div className="p-2 text-sm text-muted-foreground">No doctors found</div> : doctors.map(d => <SelectItem key={d.id} value={d.id}>{d.name} {d.specialization ? `(${d.specialization})` : ''}</SelectItem>)}
+                          {doctors.length === 0 ? <div className="p-2 text-xs sm:text-sm text-muted-foreground">No doctors found</div> : doctors.map(d => <SelectItem key={d.id} value={d.id}>{d.name} {d.specialization ? `(${d.specialization})` : ''}</SelectItem>)}
                         </SelectContent>
                       </Select>
                     </div>
 
-                    <div><Label htmlFor="date">Date *</Label><Input id="date" type="date" value={currentPrescription.date} onChange={(e) => handlePrescriptionChange('date', e.target.value)} required /></div>
+                    <div className="space-y-1">
+                      <Label htmlFor="date" className="text-xs sm:text-sm font-medium">Date *</Label>
+                      <Input id="date" type="date" value={currentPrescription.date} onChange={(e) => handlePrescriptionChange('date', e.target.value)} required className="h-8 sm:h-9 text-xs sm:text-sm" />
+                    </div>
                   </div>
 
-                  <CardTitle className="text-lg pt-4 border-t mt-2">Medications</CardTitle>
-                  {currentPrescription.items.map((item, index) => (
-                    <Card key={index} className="p-4 space-y-3 bg-muted/40 border shadow-sm">
-                      <div className="flex justify-between items-center">
-                        <Label className="text-md font-semibold">Medication Item {index + 1}</Label>
-                        <Button type="button" variant="ghost" size="icon" onClick={() => removePrescriptionItem(index)} aria-label="Remove medication item"><Trash2 className="h-4 w-4 text-destructive" /></Button>
-                      </div>
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        <div>
-                          <Label htmlFor={`drugId-${index}`}>Drug *</Label>
-                          <Select value={item.drugId} onValueChange={(val) => handlePrescriptionItemChange(index, 'drugId', val)} required>
-                            <SelectTrigger id={`drugId-${index}`}><SelectValue placeholder="Select Drug" /></SelectTrigger>
-                            <SelectContent>
-                              {drugs.length === 0 ? <div className="p-2 text-sm text-muted-foreground">No drugs found</div> : drugs.map(d => <SelectItem key={d.id} value={d.id}>{d.genericName} ({d.brandName || 'Generic'}) - {d.strength}</SelectItem>)}
-                            </SelectContent>
-                          </Select>
-                        </div>
-                        <div><Label htmlFor={`dosage-${index}`}>Dosage * (e.g., 1 tablet, 5ml)</Label><Input id={`dosage-${index}`} value={item.dosage} onChange={(e) => handlePrescriptionItemChange(index, 'dosage', e.target.value)} required placeholder="e.g., 1 Tab" /></div>
-                      </div>
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        <div><Label htmlFor={`frequency-${index}`}>Frequency * (e.g., Twice a day)</Label><Input id={`frequency-${index}`} value={item.frequency} onChange={(e) => handlePrescriptionItemChange(index, 'frequency', e.target.value)} required placeholder="e.g., BD / TDS" /></div>
-                        <div><Label htmlFor={`duration-${index}`}>Duration * (e.g., 5 days)</Label><Input id={`duration-${index}`} value={item.duration} onChange={(e) => handlePrescriptionItemChange(index, 'duration', e.target.value)} required placeholder="e.g., 5 Days" /></div>
-                      </div>
-                      <div><Label htmlFor={`itemNotes-${index}`}>Instructions (Optional)</Label><Textarea id={`itemNotes-${index}`} value={item.notes || ''} onChange={(e) => handlePrescriptionItemChange(index, 'notes', e.target.value)} placeholder="e.g., After food, SOS for pain" /></div>
-                    </Card>
-                  ))}
-                  <Button type="button" variant="outline" onClick={addPrescriptionItem}><PlusCircle className="mr-2 h-4 w-4" />Add Medication Item</Button>
-                  <div className="pt-4 border-t">
-                    <Label htmlFor="prescriptionNotes">Overall Prescription Notes (Optional)</Label>
-                    <Textarea id="prescriptionNotes" value={currentPrescription.notes || ''} onChange={(e) => handlePrescriptionChange('notes', e.target.value)} placeholder="e.g., Review after 3 days, Avoid spicy food" />
+                  <div className="pt-2 border-t border-border/60">
+                    <div className="flex items-center justify-between mb-3">
+                      <CardTitle className="text-sm sm:text-base font-semibold">Medications</CardTitle>
+                      <Button type="button" variant="outline" size="sm" onClick={addPrescriptionItem} className="h-8 text-xs gap-1.5">
+                        <PlusCircle className="h-3.5 w-3.5" />
+                        <span>Add Item</span>
+                      </Button>
+                    </div>
+                    <div className="space-y-3">
+                      {currentPrescription.items.map((item, index) => (
+                        <Card key={index} className="p-3 sm:p-4 space-y-3 bg-muted/30 border border-border/70 shadow-xs rounded-xl">
+                          <div className="flex justify-between items-center">
+                            <Label className="text-xs sm:text-sm font-semibold text-primary">Medication Item {index + 1}</Label>
+                            <Button type="button" variant="ghost" size="icon" onClick={() => removePrescriptionItem(index)} aria-label="Remove medication item" className="h-7 w-7 text-muted-foreground hover:text-destructive hover:bg-destructive/10">
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </Button>
+                          </div>
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-3">
+                            <div className="space-y-1">
+                              <Label htmlFor={`drugId-${index}`} className="text-xs font-medium">Drug *</Label>
+                              <Select value={item.drugId} onValueChange={(val) => handlePrescriptionItemChange(index, 'drugId', val)} required>
+                                <SelectTrigger id={`drugId-${index}`} className="h-8 sm:h-9 text-xs sm:text-sm"><SelectValue placeholder="Select Drug" /></SelectTrigger>
+                                <SelectContent>
+                                  {drugs.length === 0 ? <div className="p-2 text-xs sm:text-sm text-muted-foreground">No drugs found</div> : drugs.map(d => <SelectItem key={d.id} value={d.id}>{d.genericName} ({d.brandName || 'Generic'}) - {d.strength}</SelectItem>)}
+                                </SelectContent>
+                              </Select>
+                            </div>
+                            <div className="space-y-1">
+                              <Label htmlFor={`dosage-${index}`} className="text-xs font-medium">Dosage * (e.g., 1 tablet, 5ml)</Label>
+                              <Input id={`dosage-${index}`} value={item.dosage} onChange={(e) => handlePrescriptionItemChange(index, 'dosage', e.target.value)} required placeholder="e.g., 1 Tab" className="h-8 sm:h-9 text-xs sm:text-sm" />
+                            </div>
+                          </div>
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-3">
+                            <div className="space-y-1">
+                              <Label htmlFor={`frequency-${index}`} className="text-xs font-medium">Frequency * (e.g., Twice a day)</Label>
+                              <Input id={`frequency-${index}`} value={item.frequency} onChange={(e) => handlePrescriptionItemChange(index, 'frequency', e.target.value)} required placeholder="e.g., BD / TDS" className="h-8 sm:h-9 text-xs sm:text-sm" />
+                            </div>
+                            <div className="space-y-1">
+                              <Label htmlFor={`duration-${index}`} className="text-xs font-medium">Duration * (e.g., 5 days)</Label>
+                              <Input id={`duration-${index}`} value={item.duration} onChange={(e) => handlePrescriptionItemChange(index, 'duration', e.target.value)} required placeholder="e.g., 5 Days" className="h-8 sm:h-9 text-xs sm:text-sm" />
+                            </div>
+                          </div>
+                          <div className="space-y-1">
+                            <Label htmlFor={`itemNotes-${index}`} className="text-xs font-medium">Instructions (Optional)</Label>
+                            <Textarea id={`itemNotes-${index}`} value={item.notes || ''} onChange={(e) => handlePrescriptionItemChange(index, 'notes', e.target.value)} placeholder="e.g., After food, SOS for pain" className="min-h-[44px] text-xs sm:text-sm py-1.5" />
+                          </div>
+                        </Card>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="pt-2 border-t border-border/60 space-y-1">
+                    <Label htmlFor="prescriptionNotes" className="text-xs sm:text-sm font-medium">Overall Prescription Notes (Optional)</Label>
+                    <Textarea id="prescriptionNotes" value={currentPrescription.notes || ''} onChange={(e) => handlePrescriptionChange('notes', e.target.value)} placeholder="e.g., Review after 3 days, Avoid spicy food" className="min-h-[50px] text-xs sm:text-sm py-1.5" />
                   </div>
                 </div>
-                <DialogFooter className="border-t pt-4">
-                  <DialogClose asChild><Button type="button" variant="outline">Cancel</Button></DialogClose>
-                  <Button type="submit" disabled={isSubmitting}>Generate Prescription</Button>
+                <DialogFooter className="px-1 pt-2.5 pb-0.5 border-t shrink-0 flex flex-row items-center justify-end gap-2 bg-background">
+                  <Button type="button" variant="outline" size="sm" className="h-8 sm:h-9 text-xs sm:text-sm" onClick={() => requestClosePrescription()}>Cancel</Button>
+                  <Button type="submit" size="sm" disabled={isSubmitting} className="h-8 sm:h-9 text-xs sm:text-sm">{isSubmitting ? <><Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> Saving...</> : 'Generate Prescription'}</Button>
                 </DialogFooter>
               </form>
             </DialogContent>
@@ -831,12 +971,17 @@ export default function PharmacyPage() {
       </div>
 
       <Dialog open={!!prescriptionToPreview} onOpenChange={(isOpen) => { if (!isOpen) setPrescriptionToPreview(null); }}>
-        <DialogContent className="sm:max-w-2xl">
-          <DialogHeader>
-            <DialogTitle>Generated Prescription</DialogTitle>
-            <DialogDescription>Review the generated prescription. You can copy or print it.</DialogDescription>
+        <DialogContent className="w-[calc(100%-1.25rem)] max-w-[calc(100%-1.25rem)] sm:max-w-2xl max-h-[92vh] rounded-2xl sm:rounded-xl p-3.5 sm:p-6 flex flex-col gap-0 shadow-2xl border border-border/80 overflow-hidden">
+          <DialogHeader className="px-1 pt-0.5 pb-2.5 sm:pb-4 border-b shrink-0">
+            <DialogTitle className="text-base sm:text-xl font-bold flex items-center gap-2">
+              <FileText className="h-5 w-5 text-special5" />
+              <span>Generated Prescription</span>
+            </DialogTitle>
+            <DialogDescription className="text-xs sm:text-sm text-muted-foreground mt-0.5">
+              Review the generated prescription. You can copy or print it.
+            </DialogDescription>
           </DialogHeader>
-          <div className="py-4 max-h-[70vh] overflow-y-auto" ref={prescriptionPreviewRef}>
+          <div className="flex-1 overflow-y-auto px-1 sm:px-2 py-3 sm:py-4" ref={prescriptionPreviewRef}>
             {prescriptionToPreview && clinicProfile && (
               <PrescriptionPreview
                 prescription={prescriptionToPreview}
@@ -846,15 +991,18 @@ export default function PharmacyPage() {
               />
             )}
           </div>
-          <DialogFooter className="border-t pt-4 flex-wrap justify-end gap-2">
-            <Button variant="outline" onClick={handleCopy}>
-              <Copy className="mr-2 h-4 w-4" />
+          <DialogFooter className="px-1 pt-2.5 pb-0.5 border-t shrink-0 flex flex-row items-center justify-end gap-2 bg-background flex-wrap">
+            <Button variant="outline" size="sm" className="h-8 sm:h-9 text-xs sm:text-sm" onClick={handleCopy}>
+              <Copy className="mr-1.5 h-3.5 w-3.5" />
               Copy
             </Button>
-            <Button variant="outline" onClick={handlePrint}>
-              <Printer className="mr-2 h-4 w-4" />
+            <Button variant="outline" size="sm" className="h-8 sm:h-9 text-xs sm:text-sm" onClick={handlePrint}>
+              <Printer className="mr-1.5 h-3.5 w-3.5" />
               Print
             </Button>
+            <DialogClose asChild>
+              <Button size="sm" className="h-8 sm:h-9 text-xs sm:text-sm">Close</Button>
+            </DialogClose>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -920,40 +1068,66 @@ export default function PharmacyPage() {
         </DialogContent>
       </Dialog>
 
-      <Dialog open={isEditDrugFormOpen} onOpenChange={(isOpen) => { setIsEditDrugFormOpen(isOpen); if (!isOpen) setEditingDrug(null); }}>
-        <DialogContent className="sm:max-w-[600px]">
-          <DialogHeader>
-            <DialogTitle>Edit Drug: {editingDrug?.genericName}</DialogTitle>
+      <Dialog open={isEditDrugFormOpen} onOpenChange={(isOpen) => {
+        if (!isOpen) {
+          requestCloseEditDrug();
+        } else {
+          setIsEditDrugFormOpen(true);
+        }
+      }}>
+        <DialogContent
+          onPointerDownOutside={(e) => {
+            if (isEditDrugDirty()) {
+              e.preventDefault();
+              requestCloseEditDrug();
+            }
+          }}
+          onCloseClick={(e) => {
+            if (isEditDrugDirty()) {
+              e.preventDefault();
+              requestCloseEditDrug();
+            }
+          }}
+          className="w-[calc(100%-1.25rem)] max-w-[calc(100%-1.25rem)] sm:max-w-xl max-h-[92vh] rounded-2xl sm:rounded-xl p-3.5 sm:p-6 flex flex-col gap-0 shadow-2xl border border-border/80 overflow-hidden"
+        >
+          <DialogHeader className="px-1 pt-0.5 pb-2.5 sm:pb-4 border-b shrink-0">
+            <DialogTitle className="text-base sm:text-xl font-bold flex items-center gap-2">
+              <Pill className="h-5 w-5 text-special5" />
+              <span>Edit Drug: {editingDrug?.genericName}</span>
+            </DialogTitle>
+            <CardDescription className="text-xs sm:text-sm text-muted-foreground mt-0.5">
+              Update drug specifications, dosage form, strength, or clinical notes.
+            </CardDescription>
           </DialogHeader>
-          <form onSubmit={handleUpdateDrug}>
-            <div className="space-y-4 py-4 max-h-[70vh] overflow-y-auto pr-2">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div><Label htmlFor="editGenericName">Generic Name</Label><Input id="editGenericName" name="genericName" value={editedDrugData.genericName} onChange={handleEditDrugInputChange} required disabled={isSubmitting} /></div>
-                <div><Label htmlFor="editBrandName">Brand Name</Label><Input id="editBrandName" name="brandName" value={editedDrugData.brandName || ''} onChange={handleEditDrugInputChange} disabled={isSubmitting} /></div>
+          <form onSubmit={handleUpdateDrug} className="flex flex-col flex-1 min-h-0 overflow-hidden">
+            <div className="flex-1 overflow-y-auto px-1 sm:px-2 py-3 sm:py-4 space-y-3 sm:space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-3.5">
+                <div className="space-y-1"><Label htmlFor="editGenericName" className="text-xs sm:text-sm font-medium">Generic Name *</Label><Input id="editGenericName" name="genericName" value={editedDrugData.genericName} onChange={handleEditDrugInputChange} required disabled={isSubmitting} className="h-8 sm:h-9 text-xs sm:text-sm" /></div>
+                <div className="space-y-1"><Label htmlFor="editBrandName" className="text-xs sm:text-sm font-medium">Brand Name</Label><Input id="editBrandName" name="brandName" value={editedDrugData.brandName || ''} onChange={handleEditDrugInputChange} disabled={isSubmitting} className="h-8 sm:h-9 text-xs sm:text-sm" /></div>
               </div>
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                <div>
-                  <Label htmlFor="editDosageForm">Dosage Form</Label>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 sm:gap-3.5">
+                <div className="space-y-1">
+                  <Label htmlFor="editDosageForm" className="text-xs sm:text-sm font-medium">Dosage Form</Label>
                   <Select name="dosageForm" value={editedDrugData.dosageForm} onValueChange={(val: DosageForm) => handleEditDrugSelectChange('dosageForm', val)} disabled={isSubmitting}>
-                    <SelectTrigger id="editDosageForm"><SelectValue /></SelectTrigger>
+                    <SelectTrigger id="editDosageForm" className="h-8 sm:h-9 text-xs sm:text-sm"><SelectValue /></SelectTrigger>
                     <SelectContent>{(['Tablet', 'Capsule', 'Syrup', 'Mouthwash', 'Toothpaste', 'Gel', 'Ointment', 'Injection', 'Other'] as DosageForm[]).map(df => <SelectItem key={df} value={df}>{df}</SelectItem>)}</SelectContent>
                   </Select>
                 </div>
-                <div><Label htmlFor="editStrength">Strength</Label><Input id="editStrength" name="strength" value={editedDrugData.strength || ''} onChange={handleEditDrugInputChange} disabled={isSubmitting} /></div>
-                <div>
-                  <Label htmlFor="editCategory">Category</Label>
+                <div className="space-y-1"><Label htmlFor="editStrength" className="text-xs sm:text-sm font-medium">Strength</Label><Input id="editStrength" name="strength" value={editedDrugData.strength || ''} onChange={handleEditDrugInputChange} disabled={isSubmitting} className="h-8 sm:h-9 text-xs sm:text-sm" /></div>
+                <div className="space-y-1">
+                  <Label htmlFor="editCategory" className="text-xs sm:text-sm font-medium">Category</Label>
                    <Select name="category" value={editedDrugData.category || 'Other'} onValueChange={(val) => handleEditDrugSelectChange('category', val)} disabled={isSubmitting}>
-                    <SelectTrigger id="editCategory"><SelectValue /></SelectTrigger>
+                    <SelectTrigger id="editCategory" className="h-8 sm:h-9 text-xs sm:text-sm"><SelectValue /></SelectTrigger>
                     <SelectContent>{(['Analgesic', 'Antibiotic', 'Antiseptic', 'Anti-inflammatory', 'Fluoride', 'NSAID', 'Local Anesthetic', 'Antihistamine', 'Steroid', 'Antifungal', 'Antiviral', 'Anxiolytic', 'Sedative', 'Emergency', 'Other']).map(cat => <SelectItem key={cat} value={cat}>{cat}</SelectItem>)}</SelectContent>
                   </Select>
                 </div>
               </div>
-              <div><Label htmlFor="editNotes">Notes</Label><Textarea id="editNotes" name="notes" value={editedDrugData.notes || ''} onChange={handleEditDrugInputChange} disabled={isSubmitting} /></div>
+              <div className="space-y-1"><Label htmlFor="editNotes" className="text-xs sm:text-sm font-medium">Notes (Optional)</Label><Textarea id="editNotes" name="notes" value={editedDrugData.notes || ''} onChange={handleEditDrugInputChange} disabled={isSubmitting} className="min-h-[50px] text-xs sm:text-sm py-1.5" /></div>
             </div>
-            <DialogFooter className="border-t pt-4">
-              <DialogClose asChild><Button type="button" variant="outline">Cancel</Button></DialogClose>
-              <Button type="submit" disabled={isSubmitting}>
-                {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : 'Save Changes'}
+            <DialogFooter className="px-1 pt-2.5 pb-0.5 border-t shrink-0 flex flex-row items-center justify-end gap-2 bg-background">
+              <Button type="button" variant="outline" size="sm" className="h-8 sm:h-9 text-xs sm:text-sm" onClick={() => requestCloseEditDrug()}>Cancel</Button>
+              <Button type="submit" size="sm" disabled={isSubmitting} className="h-8 sm:h-9 text-xs sm:text-sm">
+                {isSubmitting ? <><Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> Saving...</> : 'Save Changes'}
               </Button>
             </DialogFooter>
           </form>

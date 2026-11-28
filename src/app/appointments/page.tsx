@@ -31,6 +31,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { ProcedureSubprocedureSelector, AppointmentProcedureCardProgress } from '@/components/appointments/procedure-subprocedure-selector';
 import { PatientBillingSummary } from '@/components/appointments/patient-billing-summary';
 import { getPresetSubProcedures, reconcileSubProcedures } from '@/lib/procedure-presets';
+import { useFormDiscardGuard } from '@/components/ui/form-discard-warning';
 
 const initialAppointmentData: Omit<Appointment, 'id' | 'createdAt' | 'updatedAt' | 'patientName' | 'doctorName'> = {
   patientId: "",
@@ -409,6 +410,45 @@ export default function AppointmentsPage() {
   const [activeTab, setActiveTab] = useState('day');
   const [searchQuery, setSearchQuery] = useState('');
   const [currentTime, setCurrentTime] = useState<Date | null>(null);
+
+  const isAppointmentFormDirty = useCallback(() => {
+    if (editingAppointmentId) {
+      const original = appointments.find(a => a.id === editingAppointmentId);
+      if (!original) return false;
+      return (
+        currentAppointment.patientId !== original.patientId ||
+        currentAppointment.doctorId !== original.doctorId ||
+        currentAppointment.date !== original.date ||
+        currentAppointment.startTime !== original.startTime ||
+        currentAppointment.endTime !== original.endTime ||
+        (currentAppointment.notes || '') !== (original.notes || '') ||
+        currentAppointment.status !== original.status ||
+        !!currentAppointment.isConsult !== !!original.isConsult ||
+        (currentAppointment.consultLocation || '') !== (original.consultLocation || '') ||
+        JSON.stringify(currentAppointment.procedureIds || []) !== JSON.stringify(original.procedureIds || []) ||
+        JSON.stringify(currentAppointment.procedureDetails || []) !== JSON.stringify(original.procedureDetails || [])
+      );
+    }
+    return (
+      currentAppointment.patientId !== "" ||
+      currentAppointment.doctorId !== "" ||
+      (currentAppointment.notes || "").trim() !== "" ||
+      (currentAppointment.procedureIds && currentAppointment.procedureIds.length > 0) ||
+      (currentAppointment.procedureDetails && currentAppointment.procedureDetails.length > 0) ||
+      currentAppointment.isConsult ||
+      (currentAppointment.consultLocation || "").trim() !== ""
+    );
+  }, [editingAppointmentId, appointments, currentAppointment]);
+
+  const { requestClose: requestCloseAppointmentForm } = useFormDiscardGuard({
+    isOpen: isFormOpen,
+    isDirty: isAppointmentFormDirty,
+    onDiscard: () => {
+      setIsFormOpen(false);
+      setEditingAppointmentId(null);
+      setCurrentAppointment(initialAppointmentData);
+    },
+  });
 
   useEffect(() => {
     setCurrentTime(new Date());
@@ -847,10 +887,27 @@ export default function AppointmentsPage() {
         {noClinic && <ClinicSetupAlert sectionName="Appointments" />}
 
         <Dialog open={isFormOpen} onOpenChange={(isOpen) => {
-          setIsFormOpen(isOpen);
-          if (!isOpen) { setEditingAppointmentId(null); setCurrentAppointment(initialAppointmentData); }
+          if (!isOpen) {
+            requestCloseAppointmentForm();
+          } else {
+            setIsFormOpen(true);
+          }
         }}>
-          <DialogContent className="w-[calc(100%-1.25rem)] max-w-[calc(100%-1.25rem)] sm:max-w-[525px] max-h-[92vh] rounded-2xl sm:rounded-xl p-3 sm:p-6 flex flex-col gap-0 shadow-2xl border border-border/80 overflow-hidden">
+          <DialogContent
+            onPointerDownOutside={(e) => {
+              if (isAppointmentFormDirty()) {
+                e.preventDefault();
+                requestCloseAppointmentForm();
+              }
+            }}
+            onCloseClick={(e) => {
+              if (isAppointmentFormDirty()) {
+                e.preventDefault();
+                requestCloseAppointmentForm();
+              }
+            }}
+            className="w-[calc(100%-1.25rem)] max-w-[calc(100%-1.25rem)] sm:max-w-[525px] max-h-[92vh] rounded-2xl sm:rounded-xl p-3 sm:p-6 flex flex-col gap-0 shadow-2xl border border-border/80 overflow-hidden"
+          >
             <DialogHeader className="px-1 pt-0.5 pb-2.5 sm:pb-4 border-b shrink-0">
               <DialogTitle className="text-base sm:text-xl font-bold">{editingAppointmentId ? 'Edit Appointment' : 'Schedule New Appointment'}</DialogTitle>
               <CardDescription className="text-xs sm:text-sm text-muted-foreground mt-0.5">Fill in the details for the appointment.</CardDescription>
@@ -956,7 +1013,7 @@ export default function AppointmentsPage() {
                   )}
                 </div>
                 <div className="flex gap-2">
-                  <DialogClose asChild><Button type="button" variant="outline" size="sm" className="h-8 text-xs">Cancel</Button></DialogClose>
+                  <Button type="button" variant="outline" size="sm" className="h-8 text-xs" onClick={() => requestCloseAppointmentForm()}>Cancel</Button>
                   <Button type="submit" size="sm" className="h-8 text-xs">{editingAppointmentId ? 'Save Changes' : 'Schedule Appointment'}</Button>
                 </div>
               </DialogFooter>

@@ -19,6 +19,7 @@ import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
 import { Alert, AlertTitle, AlertDescription as ShadAlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
+import { useFormDiscardGuard } from '@/components/ui/form-discard-warning';
 
 const PALETTE = [
   "#1E3A8A",
@@ -81,6 +82,40 @@ export default function DoctorsPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [formData, setFormData] = useState(initialDoctorData);
   const [editingDoctorId, setEditingDoctorId] = useState<string | null>(null);
+
+  const isDoctorFormDirty = () => {
+    if (editingDoctorId) {
+      const original = doctors.find(d => d.id === editingDoctorId);
+      if (!original) return false;
+      return (
+        formData.name !== original.name ||
+        formData.specialization !== original.specialization ||
+        (formData.registrationNumber || '') !== (original.registrationNumber || '') ||
+        (formData.contactNumber || '') !== (original.contactNumber || '') ||
+        (formData.email || '') !== (original.email || '') ||
+        (formData.description || '') !== (original.description || '') ||
+        formData.color !== original.color
+      );
+    }
+    return (
+      formData.name.trim() !== '' ||
+      formData.specialization.trim() !== '' ||
+      (formData.registrationNumber || '').trim() !== '' ||
+      (formData.contactNumber || '').trim() !== '' ||
+      (formData.email || '').trim() !== '' ||
+      (formData.description || '').trim() !== ''
+    );
+  };
+
+  const { requestClose: requestCloseDoctorForm } = useFormDiscardGuard({
+    isOpen: isFormOpen,
+    isDirty: isDoctorFormDirty,
+    onDiscard: () => {
+      setIsFormOpen(false);
+      setEditingDoctorId(null);
+      setFormData(initialDoctorData);
+    },
+  });
 
   const { toast } = useToast();
 
@@ -386,10 +421,10 @@ export default function DoctorsPage() {
         </h1>
 
         <Dialog open={isFormOpen} onOpenChange={(isOpen) => {
-          setIsFormOpen(isOpen);
           if (!isOpen) {
-            setEditingDoctorId(null);
-            setFormData(initialDoctorData);
+            requestCloseDoctorForm();
+          } else {
+            setIsFormOpen(true);
           }
         }}>
           <DialogTrigger asChild>
@@ -399,7 +434,21 @@ export default function DoctorsPage() {
           </DialogTrigger>
 
           {/* Compact Modal adhering strictly to safe mobile viewport bounds */}
-          <DialogContent className="w-[calc(100%-1.25rem)] max-w-[calc(100%-1.25rem)] sm:max-w-xl max-h-[92vh] rounded-2xl sm:rounded-xl p-3.5 sm:p-6 flex flex-col gap-0 shadow-2xl border border-border/80 overflow-hidden">
+          <DialogContent
+            onPointerDownOutside={(e) => {
+              if (isDoctorFormDirty()) {
+                e.preventDefault();
+                requestCloseDoctorForm();
+              }
+            }}
+            onCloseClick={(e) => {
+              if (isDoctorFormDirty()) {
+                e.preventDefault();
+                requestCloseDoctorForm();
+              }
+            }}
+            className="w-[calc(100%-1.25rem)] max-w-[calc(100%-1.25rem)] sm:max-w-xl max-h-[92vh] rounded-2xl sm:rounded-xl p-3.5 sm:p-6 flex flex-col gap-0 shadow-2xl border border-border/80 overflow-hidden"
+          >
             <DialogHeader className="shrink-0 pb-3 border-b border-border/60">
               <DialogTitle className="text-base sm:text-lg font-semibold flex items-center gap-2">
                 <Stethoscope className="h-4 w-4 text-special4" />
@@ -469,9 +518,7 @@ export default function DoctorsPage() {
               </div>
 
               <DialogFooter className="px-1 pt-3 border-t shrink-0 flex flex-row items-center justify-end gap-2 bg-background">
-                <DialogClose asChild>
-                  <Button type="button" variant="outline" className="h-8 sm:h-9 text-xs sm:text-sm">Cancel</Button>
-                </DialogClose>
+                <Button type="button" variant="outline" className="h-8 sm:h-9 text-xs sm:text-sm" onClick={() => requestCloseDoctorForm()}>Cancel</Button>
                 <Button type="submit" disabled={isSubmitting} className="h-8 sm:h-9 text-xs sm:text-sm">
                   {isSubmitting ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : (editingDoctorId ? 'Save Changes' : 'Add Doctor')}
                 </Button>
