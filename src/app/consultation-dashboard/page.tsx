@@ -8,9 +8,12 @@ import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/com
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from '@/components/ui/badge';
-import { UsersRound, MapPin, PlusCircle, Edit3, Info, Lock } from 'lucide-react';
+import { UsersRound, MapPin, PlusCircle, Edit3, Info, Lock, CalendarIcon } from 'lucide-react';
 import { format } from 'date-fns';
 import { Button } from '@/components/ui/button';
+import { Calendar } from '@/components/ui/calendar';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { cn } from '@/lib/utils';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogClose, DialogDescription } from "@/components/ui/dialog";
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -112,6 +115,7 @@ export default function ConsultationDashboardPage() {
   /* ── Form / dialog state ── */
   const [isPatientFormOpen, setIsPatientFormOpen] = useState(false);
   const [isAppointmentFormOpen, setIsAppointmentFormOpen] = useState(false);
+  const [isAppointmentDateOpen, setIsAppointmentDateOpen] = useState(false);
   const [isTransactionFormOpen, setIsTransactionFormOpen] = useState(false);
   // 'clinic' | 'personal' — which store the form targets
   const [formTarget, setFormTarget] = useState<'clinic' | 'personal'>('personal');
@@ -634,7 +638,39 @@ export default function ConsultationDashboardPage() {
               </div>
             )}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div><Label>Date *</Label><Input type="date" value={appointmentFormData.date} onChange={e => setAppointmentFormData(a => ({ ...a, date: e.target.value }))} required /></div>
+              <div>
+                <Label>Date *</Label>
+                <Popover modal={true} open={isAppointmentDateOpen} onOpenChange={setIsAppointmentDateOpen}>
+                  <PopoverTrigger asChild>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className={cn(
+                        "w-full justify-start text-left font-normal",
+                        !appointmentFormData.date && "text-muted-foreground"
+                      )}
+                    >
+                      <CalendarIcon className="mr-2 h-4 w-4 shrink-0" />
+                      {appointmentFormData.date
+                        ? format(new Date(`${appointmentFormData.date}T00:00:00`), "dd/MM/yyyy")
+                        : <span>Pick a date</span>}
+                    </Button>
+                  </PopoverTrigger>
+                  <PopoverContent className="w-auto p-0 z-[60]" align="start">
+                    <Calendar
+                      mode="single"
+                      selected={appointmentFormData.date ? new Date(`${appointmentFormData.date}T00:00:00`) : undefined}
+                      onSelect={(date) => {
+                        if (date) {
+                          setAppointmentFormData(a => ({ ...a, date: format(date, 'yyyy-MM-dd') }));
+                          setIsAppointmentDateOpen(false);
+                        }
+                      }}
+                      initialFocus
+                    />
+                  </PopoverContent>
+                </Popover>
+              </div>
               <div>
                 <Label>Status *</Label>
                 <Select value={appointmentFormData.status} onValueChange={(val: Appointment['status']) => setAppointmentFormData(a => ({ ...a, status: val }))}>
