@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { DatePicker } from "@/components/ui/date-picker";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
@@ -2746,11 +2747,10 @@ export default function PatientsPage() {
             </div>
             <div className="space-y-1">
               <Label htmlFor="edit-trans-date" className="text-xs font-medium">Payment Date *</Label>
-              <Input
+              <DatePicker
                 id="edit-trans-date"
-                type="date"
                 value={editPaymentDate}
-                onChange={(e) => setEditPaymentDate(e.target.value)}
+                onChange={setEditPaymentDate}
                 disabled={isSubmittingTransaction}
                 className="h-9 text-xs sm:text-sm"
               />
@@ -2853,11 +2853,10 @@ export default function PatientsPage() {
             </div>
             <div className="space-y-1">
               <Label htmlFor="record-trans-date" className="text-xs font-medium">Payment Date *</Label>
-              <Input
+              <DatePicker
                 id="record-trans-date"
-                type="date"
                 value={recordPaymentDate}
-                onChange={(e) => setRecordPaymentDate(e.target.value)}
+                onChange={setRecordPaymentDate}
                 disabled={isSubmittingTransaction}
                 className="h-9 text-xs sm:text-sm"
               />

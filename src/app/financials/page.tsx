@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { DatePicker } from "@/components/ui/date-picker";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import type { Transaction, TransactionType, TransactionCategory, Patient, Procedure, LinkedProcedure, PaymentMethod, UserProfile, Invoice, Doctor } from "@/types";
@@ -680,11 +681,11 @@ export default function FinancialsPage() {
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                             <div>
                                 <Label htmlFor="date">Transaction Date</Label>
-                                <Input id="date" name="date" type="date" value={newTransaction.date} onChange={handleInputChange} required />
+                                <DatePicker id="date" value={newTransaction.date} onChange={(val) => setNewTransaction(prev => ({ ...prev, date: val }))} />
                             </div>
                             <div>
                                 <Label htmlFor="paymentDate">Payment Date</Label>
-                                <Input id="paymentDate" name="paymentDate" type="date" value={newTransaction.paymentDate || ''} onChange={handleInputChange} required />
+                                <DatePicker id="paymentDate" value={newTransaction.paymentDate || ''} onChange={(val) => setNewTransaction(prev => ({ ...prev, paymentDate: val }))} />
                             </div>
                         </div>
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -1233,11 +1234,10 @@ export default function FinancialsPage() {
             </div>
             <div className="space-y-1">
               <Label htmlFor="fin-edit-date" className="text-xs font-medium">Payment Date *</Label>
-              <Input
+              <DatePicker
                 id="fin-edit-date"
-                type="date"
                 value={editPaymentDate}
-                onChange={(e) => setEditPaymentDate(e.target.value)}
+                onChange={setEditPaymentDate}
                 disabled={isSubmittingTransaction}
                 className="h-9 text-xs sm:text-sm"
               />

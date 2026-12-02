@@ -13,6 +13,7 @@ import { format } from 'date-fns';
 import { Button } from '@/components/ui/button';
 import { Calendar } from '@/components/ui/calendar';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { DatePicker } from '@/components/ui/date-picker';
 import { cn } from '@/lib/utils';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogClose, DialogDescription } from "@/components/ui/dialog";
 import { Input } from '@/components/ui/input';
@@ -542,7 +543,7 @@ export default function ConsultationDashboardPage() {
               </div>
               <div className="space-y-2">
                 <Label>Date *</Label>
-                <Input type="date" value={transactionFormData.date} onChange={e => setTransactionFormData(t => ({ ...t, date: e.target.value }))} required />
+                <DatePicker value={transactionFormData.date} onChange={val => setTransactionFormData(t => ({ ...t, date: val }))} />
               </div>
             </div>
             <div className="space-y-2">
@@ -586,7 +587,7 @@ export default function ConsultationDashboardPage() {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="space-y-2"><Label>First Name *</Label><Input value={patientFormData.firstName} onChange={e => setPatientFormData(p => ({ ...p, firstName: e.target.value }))} required /></div>
               <div className="space-y-2"><Label>Last Name *</Label><Input value={patientFormData.lastName} onChange={e => setPatientFormData(p => ({ ...p, lastName: e.target.value }))} required /></div>
-              <div className="space-y-2"><Label>Date of Birth</Label><Input type="date" value={patientFormData.dateOfBirth} onChange={e => setPatientFormData(p => ({ ...p, dateOfBirth: e.target.value }))} /></div>
+              <div className="space-y-2"><Label>Date of Birth</Label><DatePicker value={patientFormData.dateOfBirth} onChange={val => setPatientFormData(p => ({ ...p, dateOfBirth: val }))} /></div>
               <div className="space-y-2"><Label>Gender</Label>
                 <Select value={patientFormData.gender} onValueChange={val => setPatientFormData(p => ({ ...p, gender: val as any }))}>
                   <SelectTrigger><SelectValue /></SelectTrigger>

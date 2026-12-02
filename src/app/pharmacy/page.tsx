@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { DatePicker } from "@/components/ui/date-picker";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import type { Drug, DosageForm, Prescription, PrescriptionItem, Patient, UserProfile, Doctor, MedicalEmergency } from "@/types";
@@ -900,7 +901,7 @@ export default function PharmacyPage() {
 
                     <div className="space-y-1">
                       <Label htmlFor="date" className="text-xs sm:text-sm font-medium">Date *</Label>
-                      <Input id="date" type="date" value={currentPrescription.date} onChange={(e) => handlePrescriptionChange('date', e.target.value)} required className="h-8 sm:h-9 text-xs sm:text-sm" />
+                      <DatePicker id="date" value={currentPrescription.date} onChange={(val) => handlePrescriptionChange('date', val)} className="h-8 sm:h-9 text-xs sm:text-sm" />
                     </div>
                   </div>
 
