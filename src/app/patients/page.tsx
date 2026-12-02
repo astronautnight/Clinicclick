@@ -2343,11 +2343,15 @@ export default function PatientsPage() {
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-3.5">
                         <div className="space-y-1">
                             <Label htmlFor="dateOfBirth" className="text-xs sm:text-sm font-medium">Date of Birth *</Label>
-                            <Popover><PopoverTrigger asChild>
-                                <Button variant={"outline"} className={cn("w-full justify-start text-left font-normal h-8 sm:h-9 text-xs sm:text-sm",!formData.dateOfBirth && "text-muted-foreground")}>
-                                <CalendarIcon className="mr-1.5 h-3.5 w-3.5" />{formData.dateOfBirth ? format(new Date(formData.dateOfBirth), 'dd/MM/yyyy') : <span>Pick a date</span>}
-                                </Button></PopoverTrigger><PopoverContent className="w-auto p-0"><Calendar mode="single" selected={formData.dateOfBirth ? new Date(formData.dateOfBirth) : undefined} onSelect={handleDateChange} captionLayout="dropdown-buttons" fromYear={1930} toYear={new Date().getFullYear()} initialFocus /></PopoverContent>
-                            </Popover>
+                            <DatePicker
+                                id="dateOfBirth"
+                                value={formData.dateOfBirth}
+                                onChange={(val) => setFormData(prev => ({ ...prev, dateOfBirth: val }))}
+                                maxDate={new Date()}
+                                fromYear={1930}
+                                disabled={isSubmitting}
+                                className="h-8 sm:h-9 text-xs sm:text-sm"
+                            />
                         </div>
                         <div className="space-y-1"><Label htmlFor="age" className="text-xs sm:text-sm font-medium">or Age (in years)</Label><Input id="age" name="age" type="number" value={age} onChange={handleAgeChange} onBlur={handleAgeBlur} placeholder="e.g., 35" disabled={isSubmitting} className="h-8 sm:h-9 text-xs sm:text-sm" /></div>
                     </div>

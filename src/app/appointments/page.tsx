@@ -18,6 +18,7 @@ import { Badge } from '@/components/ui/badge';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { Calendar } from "@/components/ui/calendar";
+import { DatePicker } from "@/components/ui/date-picker";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { format, isSameDay, startOfWeek, endOfWeek, addDays, addWeeks, addMonths, eachDayOfInterval, isSameMonth, differenceInMinutes, isToday } from 'date-fns';
 import { useUser, useFirestore } from '@/firebase';
@@ -404,7 +405,6 @@ export default function AppointmentsPage() {
   const [isQuickAddPatientOpen, setIsQuickAddPatientOpen] = useState(false);
   const [currentAppointment, setCurrentAppointment] = useState(initialAppointmentData);
   const [editingAppointmentId, setEditingAppointmentId] = useState<string | null>(null);
-  const [isDatePickerOpen, setIsDatePickerOpen] = useState(false);
   const [appointmentToDelete, setAppointmentToDelete] = useState<Appointment | null>(null);
 
   const [currentDate, setCurrentDate] = useState(new Date());
@@ -951,37 +951,12 @@ export default function AppointmentsPage() {
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-3.5">
                   <div className="space-y-1">
                     <Label htmlFor="date" className="text-xs sm:text-sm font-medium">Date *</Label>
-                    <Popover modal={true} open={isDatePickerOpen} onOpenChange={setIsDatePickerOpen}>
-                      <PopoverTrigger asChild>
-                        <Button
-                          id="date"
-                          type="button"
-                          variant="outline"
-                          className={cn(
-                            "w-full justify-start text-left font-normal h-8 sm:h-9 text-xs sm:text-sm",
-                            !currentAppointment.date && "text-muted-foreground"
-                          )}
-                        >
-                          <CalendarIcon className="mr-2 h-4 w-4 shrink-0" />
-                          {currentAppointment.date
-                            ? format(new Date(`${currentAppointment.date}T00:00:00`), "dd/MM/yyyy")
-                            : <span>Pick a date</span>}
-                        </Button>
-                      </PopoverTrigger>
-                      <PopoverContent className="w-auto p-0 z-[60]" align="start">
-                        <Calendar
-                          mode="single"
-                          selected={currentAppointment.date ? new Date(`${currentAppointment.date}T00:00:00`) : undefined}
-                          onSelect={(date) => {
-                            if (date) {
-                              setCurrentAppointment(prev => ({ ...prev, date: format(date, 'yyyy-MM-dd') }));
-                              setIsDatePickerOpen(false);
-                            }
-                          }}
-                          initialFocus
-                        />
-                      </PopoverContent>
-                    </Popover>
+                    <DatePicker
+                      id="date"
+                      value={currentAppointment.date}
+                      onChange={(val) => setCurrentAppointment(prev => ({ ...prev, date: val }))}
+                      className="h-8 sm:h-9 text-xs sm:text-sm"
+                    />
                   </div>
                   <div className="space-y-1">
                     <Label htmlFor="status" className="text-xs sm:text-sm font-medium">Status *</Label>

@@ -18,6 +18,7 @@ import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/
 import { useToast } from '@/hooks/use-toast';
 import { format, getDaysInMonth } from 'date-fns';
 import { Calendar } from '@/components/ui/calendar';
+import { DatePicker } from '@/components/ui/date-picker';
 import { cn } from '@/lib/utils';
 import { DentalChart } from '@/components/dental-chart';
 import { Badge } from '@/components/ui/badge';
@@ -1080,7 +1081,7 @@ export default function AcademicsPage() {
                                         <DialogContent>
                                             <DialogHeader><DialogTitle>Mark Attendance</DialogTitle></DialogHeader>
                                             <form onSubmit={handleAttendanceSubmit} className="space-y-4">
-                                                <div className="space-y-2"><Label>Date</Label><Input type="date" value={attendanceDate} onChange={e => setAttendanceDate(e.target.value)} required/></div>
+                                                <div className="space-y-2"><Label>Date</Label><DatePicker value={attendanceDate} onChange={setAttendanceDate} /></div>
                                                 <div className="space-y-2">
                                                     <div className="flex justify-between items-center">
                                                         <Label>Department Posting</Label>

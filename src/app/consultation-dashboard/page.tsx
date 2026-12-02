@@ -116,7 +116,6 @@ export default function ConsultationDashboardPage() {
   /* ── Form / dialog state ── */
   const [isPatientFormOpen, setIsPatientFormOpen] = useState(false);
   const [isAppointmentFormOpen, setIsAppointmentFormOpen] = useState(false);
-  const [isAppointmentDateOpen, setIsAppointmentDateOpen] = useState(false);
   const [isTransactionFormOpen, setIsTransactionFormOpen] = useState(false);
   // 'clinic' | 'personal' — which store the form targets
   const [formTarget, setFormTarget] = useState<'clinic' | 'personal'>('personal');
@@ -587,7 +586,7 @@ export default function ConsultationDashboardPage() {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="space-y-2"><Label>First Name *</Label><Input value={patientFormData.firstName} onChange={e => setPatientFormData(p => ({ ...p, firstName: e.target.value }))} required /></div>
               <div className="space-y-2"><Label>Last Name *</Label><Input value={patientFormData.lastName} onChange={e => setPatientFormData(p => ({ ...p, lastName: e.target.value }))} required /></div>
-              <div className="space-y-2"><Label>Date of Birth</Label><DatePicker value={patientFormData.dateOfBirth} onChange={val => setPatientFormData(p => ({ ...p, dateOfBirth: val }))} /></div>
+              <div className="space-y-2"><Label>Date of Birth</Label><DatePicker value={patientFormData.dateOfBirth} onChange={val => setPatientFormData(p => ({ ...p, dateOfBirth: val }))} maxDate={new Date()} allowClear placeholder="Select date of birth" /></div>
               <div className="space-y-2"><Label>Gender</Label>
                 <Select value={patientFormData.gender} onValueChange={val => setPatientFormData(p => ({ ...p, gender: val as any }))}>
                   <SelectTrigger><SelectValue /></SelectTrigger>
@@ -641,36 +640,10 @@ export default function ConsultationDashboardPage() {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
                 <Label>Date *</Label>
-                <Popover modal={true} open={isAppointmentDateOpen} onOpenChange={setIsAppointmentDateOpen}>
-                  <PopoverTrigger asChild>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      className={cn(
-                        "w-full justify-start text-left font-normal",
-                        !appointmentFormData.date && "text-muted-foreground"
-                      )}
-                    >
-                      <CalendarIcon className="mr-2 h-4 w-4 shrink-0" />
-                      {appointmentFormData.date
-                        ? format(new Date(`${appointmentFormData.date}T00:00:00`), "dd/MM/yyyy")
-                        : <span>Pick a date</span>}
-                    </Button>
-                  </PopoverTrigger>
-                  <PopoverContent className="w-auto p-0 z-[60]" align="start">
-                    <Calendar
-                      mode="single"
-                      selected={appointmentFormData.date ? new Date(`${appointmentFormData.date}T00:00:00`) : undefined}
-                      onSelect={(date) => {
-                        if (date) {
-                          setAppointmentFormData(a => ({ ...a, date: format(date, 'yyyy-MM-dd') }));
-                          setIsAppointmentDateOpen(false);
-                        }
-                      }}
-                      initialFocus
-                    />
-                  </PopoverContent>
-                </Popover>
+                <DatePicker
+                  value={appointmentFormData.date}
+                  onChange={val => setAppointmentFormData(a => ({ ...a, date: val }))}
+                />
               </div>
               <div>
                 <Label>Status *</Label>

@@ -11,6 +11,7 @@ import {
     CardFooter
 } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
+import { DatePicker } from '@/components/ui/date-picker';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { Badge } from '@/components/ui/badge';
 import type { Patient, Appointment, Transaction, Operatory, Doctor } from '@/types';
@@ -1492,11 +1493,13 @@ export default function DashboardPage() {
                                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                                     <div className="space-y-1">
                                         <Label htmlFor="ptDob" className="text-xs font-medium">Date of Birth</Label>
-                                        <Input 
+                                        <DatePicker 
                                             id="ptDob" 
-                                            type="date" 
                                             value={patientForm.dateOfBirth} 
-                                            onChange={(e) => setPatientForm(p => ({ ...p, dateOfBirth: e.target.value }))} 
+                                            onChange={(val) => setPatientForm(p => ({ ...p, dateOfBirth: val }))} 
+                                            maxDate={new Date()}
+                                            allowClear
+                                            placeholder="Select date of birth"
                                             className="h-9 text-xs" 
                                         />
                                     </div>
@@ -1650,12 +1653,10 @@ export default function DashboardPage() {
                                 <div className="grid grid-cols-2 gap-3">
                                     <div className="space-y-1">
                                         <Label htmlFor="appDate" className="text-xs font-medium">Date *</Label>
-                                        <Input 
+                                        <DatePicker 
                                             id="appDate" 
-                                            type="date" 
                                             value={appointmentForm.date} 
-                                            onChange={(e) => setAppointmentForm(p => ({ ...p, date: e.target.value }))}
-                                            required 
+                                            onChange={(val) => setAppointmentForm(p => ({ ...p, date: val }))}
                                             className="h-9 text-xs" 
                                         />
                                     </div>
@@ -1796,23 +1797,19 @@ export default function DashboardPage() {
                                 <div className="grid grid-cols-2 gap-3">
                                     <div className="space-y-1">
                                         <Label htmlFor="txDate" className="text-xs font-medium">Transaction Date *</Label>
-                                        <Input 
+                                        <DatePicker 
                                             id="txDate" 
-                                            type="date" 
                                             value={transactionForm.date} 
-                                            onChange={(e) => setTransactionForm(t => ({ ...t, date: e.target.value }))} 
-                                            required 
+                                            onChange={(val) => setTransactionForm(t => ({ ...t, date: val }))} 
                                             className="h-9 text-xs" 
                                         />
                                     </div>
                                     <div className="space-y-1">
                                         <Label htmlFor="txPayDate" className="text-xs font-medium">Payment Date *</Label>
-                                        <Input 
+                                        <DatePicker 
                                             id="txPayDate" 
-                                            type="date" 
                                             value={transactionForm.paymentDate} 
-                                            onChange={(e) => setTransactionForm(t => ({ ...t, paymentDate: e.target.value }))} 
-                                            required 
+                                            onChange={(val) => setTransactionForm(t => ({ ...t, paymentDate: val }))} 
                                             className="h-9 text-xs" 
                                         />
                                     </div>
@@ -2002,12 +1999,10 @@ export default function DashboardPage() {
                                     </div>
                                     <div className="space-y-1">
                                         <Label htmlFor="rxDate" className="text-xs font-medium">Date *</Label>
-                                        <Input 
+                                        <DatePicker 
                                             id="rxDate" 
-                                            type="date" 
                                             value={prescriptionForm.date} 
-                                            onChange={(e) => setPrescriptionForm(p => ({ ...p, date: e.target.value }))}
-                                            required 
+                                            onChange={(val) => setPrescriptionForm(p => ({ ...p, date: val }))}
                                             className="h-9 text-xs" 
                                         />
                                     </div>
