@@ -216,7 +216,14 @@ export function DatePicker({
   return (
     <Popover modal={true} open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>{triggerButton}</PopoverTrigger>
-      <PopoverContent className="w-auto p-0 z-[60]" align="start">
+      <PopoverContent
+        side="right"
+        align="center"
+        sideOffset={8}
+        collisionPadding={16}
+        avoidCollisions={true}
+        className="w-auto p-0 z-[60] max-h-[calc(100vh-2rem)] overflow-y-auto"
+      >
         {calendarContent}
       </PopoverContent>
     </Popover>
